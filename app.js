@@ -82,32 +82,70 @@ function mixCurrent(){return new Set(Array.isArray(state.mixSelection)?state.mix
 function saveMixSelection(keys){const found=[...new Set(keys)].filter(k=>mixLeafMap.has(k));state.mixSelection=found.length===mixAllKeys.length?null:found;state.mixFilterInitialized=true;persist();}
 function mixSelectedCount(){const keys=mixCurrent();let count=0;for(const k of keys)count+=mixLeafMap.get(k)?.length||0;return count;}
 function mixSectionTypes(s){return TYPES.filter(t=>mixLeafMap.has(mixKey(s.volume,s.chapter,s.id,t)));}
+function mixChapterTypes(volume,chapter){
+ const sections=mixSections.filter(s=>s.volume===volume&&s.chapter===chapter);
+ return TYPES.map(type=>({
+  type,
+  count:sections.reduce((total,s)=>total+(mixLeafMap.get(mixKey(volume,chapter,s.id,type))?.length||0),0)
+ })).filter(x=>x.count>0);
+}
 function mixPickerHTML(){
  const volumes=VOLUMES.map((v,vi)=>{
   const chapters=chaptersFor(v);
   return `<details class="mix-volume" ${vi===0?'open':''}><summary><strong>${esc(v)}</strong><span class="pill">${chapters.reduce((n,c)=>n+c.count,0)} 题 · ${chapters.length} 章</span></summary>
-   <div class="mix-volume-body"><label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="volume">选取该类别全部章节、小节和题型</label>
-   ${chapters.map(c=>{
-    const secs=mixSections.filter(s=>s.volume===v&&s.chapter===c.name),qkey=(v+' '+c.name).toLowerCase();
-    return `<details class="mix-chapter" data-search="${esc(qkey)}"><summary><span>${esc(c.name)}</span><span class="pill">${c.count} 题 · ${secs.length} 小节</span></summary>
-     <div class="mix-chapter-body"><label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="chapter">整章 · 全部小节与题型</label>
-     ${secs.map(s=>`<div class="mix-section"><div class="mix-section-top"><label><input type="checkbox" class="mix-group" data-level="section">${esc(s.name)}</label><small>${s.count} 题</small></div>
-     <div class="mix-type-chips">${mixSectionTypes(s).map(t=>{const key=mixKey(v,c.name,s.id,t);return `<label class="mix-type-chip"><input type="checkbox" class="mix-leaf" value="${esc(key)}"><span>${esc(t)}</span><small>${mixLeafMap.get(key).length}</small></label>`;}).join('')}</div></div>`).join('')}
-     </div></details>`;
-   }).join('')}</div></details>`;
+   <div class="mix-volume-body">
+    <label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="volume">本类全部章节、练习小节及题型</label>
+    ${chapters.map((c,ci)=>{
+      const secs=mixSections.filter(s=>s.volume===v&&s.chapter===c.name);
+      const typeStats=mixChapterTypes(v,c.name);
+      const hints=typeStats.map(({type,count})=>`<span class="mix-preview-tag">${esc(type)} <b>${count}</b></span>`).join('');
+      const qkey=[v,c.name,...typeStats.map(x=>x.type)].join(' ').toLowerCase();
+      return `<details class="mix-chapter" data-search="${esc(qkey)}" ${vi===0&&ci===0?'open':''}>
+       <summary>
+         <span class="mix-chapter-title"><strong>${esc(c.name)}</strong><span class="mix-type-preview">${hints}</span></span>
+         <span class="pill">${c.count} 题 · ${secs.length} 小节</span>
+       </summary>
+       <div class="mix-chapter-body">
+        <label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="chapter">整章全选（全部小节及题型）</label>
+        <div class="mix-chapter-type-panel">
+         <div class="mix-layer-header"><strong>本章题型</strong><small>勾选后选取该题型在本章全部小节中的题目</small></div>
+         <div class="mix-type-chips mix-chapter-type-chips">
+          ${typeStats.map(({type,count})=>`<label class="mix-type-chip mix-chapter-type-chip"><input type="checkbox" class="mix-group" data-level="chapter-type" data-type="${esc(type)}"><span>${esc(type)}</span><small>${count} 题</small></label>`).join('')}
+         </div>
+        </div>
+        <div class="mix-layer-header"><strong>本章练习小节</strong><small>可单独勾选小节及其 A1、A2、B1、A3/A4 等题型</small></div>
+        ${secs.map(s=>`<div class="mix-section">
+          <div class="mix-section-top"><label><input type="checkbox" class="mix-group" data-level="section">${esc(s.name)}</label><small>${s.count} 题</small></div>
+          <div class="mix-type-chips">${mixSectionTypes(s).map(t=>{
+            const key=mixKey(v,c.name,s.id,t);
+            return `<label class="mix-type-chip"><input type="checkbox" class="mix-leaf" value="${esc(key)}"><span>${esc(t)}</span><small>${mixLeafMap.get(key).length} 题</small></label>`;
+          }).join('')}</div></div>`).join('')}
+       </div></details>`;
+    }).join('')}
+   </div></details>`;
  }).join('');
- return `<section class="mix-picker" id="mix-picker" aria-label="跨章跨小节与题型组合选择"><div class="mix-head"><div><strong>组合练习范围</strong><p class="small muted" style="margin:2px 0" id="mix-summary">正在计算可抽题量…</p></div><div class="mix-actions"><button class="btn small soft" type="button" data-action="mix-all">全选所有</button><button class="btn small" type="button" data-action="mix-none">清空所有</button></div></div>
- <div class="mix-tip">支持同时选择不同章节中的不同小节，并为<strong>每个小节单独勾选多个题型</strong>。小节为原题顺序的练习分组，并非教材另设的章节标题。</div>
- <input type="search" id="mix-search" placeholder="查找章节或疾病类别…" value="${esc(mixSearch)}" aria-label="搜索章节" autocomplete="off">
- <div class="mix-scroll">${volumes}</div><div class="mix-foot"><strong id="mix-total">—</strong><span class="small muted">仅从勾选范围抽取，未选的题型不会混入。</span></div></section>`;
+ return `<section class="mix-picker" id="mix-picker" aria-label="按疾病类别、章节、小节与题型组合抽题">
+ <div class="mix-head"><div><strong>组合练习范围</strong><p class="small muted" style="margin:2px 0" id="mix-summary">正在统计可抽题量…</p></div>
+ <div class="mix-actions"><button class="btn small soft" type="button" data-action="mix-all">全选所有</button><button class="btn small" type="button" data-action="mix-none">清空所有</button></div></div>
+ <div class="mix-tip">按<strong>疾病类别 → 章节 → 本章题型 → 练习小节 → 小节题型</strong>自由组合。每章标题下直接列出已有题型及题量。原始资料未提供正式小节标题，这里的“练习小节”是用于细分抽题的分组。</div>
+ <input type="search" id="mix-search" placeholder="搜索疾病类别、章节或题型（如 A1）" value="${esc(mixSearch)}" aria-label="搜索类别、章节或题型" autocomplete="off">
+ <div class="mix-scroll">${volumes}</div>
+ <div class="mix-foot"><strong id="mix-total">—</strong><span class="small muted">只会抽取选中小节与题型的交集。</span></div>
+ </section>`;
+}
+function mixGroupLeaves(input){
+ const level=input.dataset.level;
+ const scope=input.closest(level==='volume'?'.mix-volume':(level==='chapter'||level==='chapter-type')?'.mix-chapter':'.mix-section');
+ if(!scope)return [];
+ const allLeaves=[...scope.querySelectorAll('.mix-leaf')];
+ return level==='chapter-type'?allLeaves.filter(x=>x.value.endsWith('§'+input.dataset.type)):allLeaves;
 }
 function syncMixTree(){
  const root=$('#mix-picker');if(!root)return;
  const keys=mixCurrent();
  for(const inp of root.querySelectorAll('.mix-leaf'))inp.checked=keys.has(inp.value);
  for(const g of root.querySelectorAll('.mix-group')){
-  const scope=g.closest(g.dataset.level==='volume'?'.mix-volume':g.dataset.level==='chapter'?'.mix-chapter':'.mix-section');
-  const leaves=[...scope.querySelectorAll('.mix-leaf')],selected=leaves.filter(x=>x.checked).length;
+  const leaves=mixGroupLeaves(g),selected=leaves.filter(x=>x.checked).length;
   g.checked=selected===leaves.length&&leaves.length>0;g.indeterminate=selected>0&&selected<leaves.length;
  }
  let n=0;const chapters=new Set(),sections=new Set();
@@ -119,8 +157,7 @@ function syncMixTree(){
 }
 function changeMixCheckbox(input){
  if(input.classList.contains('mix-group')){
-  const scope=input.closest(input.dataset.level==='volume'?'.mix-volume':input.dataset.level==='chapter'?'.mix-chapter':'.mix-section');
-  for(const child of scope.querySelectorAll('.mix-leaf'))child.checked=input.checked;
+  for(const child of mixGroupLeaves(input))child.checked=input.checked;
  }
  const selected=[...document.querySelectorAll('#mix-picker .mix-leaf:checked')].map(i=>i.value);
  saveMixSelection(selected);syncMixTree();
@@ -302,11 +339,37 @@ ${solution}
 <div class="card note-panel"><div class="between"><b>✎ 我的笔记</b><span class="small muted">自动保存</span></div><textarea data-action="save-note" data-qid="${q.id}" class="notes-box" placeholder="可记录易错点、口诀或复习提醒…">${esc(state.notes[q.id]||'')}</textarea></div>
 <div class="card quiz-aside mobile-jump"><details><summary>题号跳转 · 本次正确率 ${m.rate}　<span class="mini muted">点击展开 ▾</span></summary>${statPanel}</details></div>
 </div><aside class="quiz-aside card"><div class="between"><strong>本次作答情况</strong><span class="pill">实时</span></div>${statPanel}</aside></div></div>`;}
-function renderLibrary(){const groups=VOLUMES.map((v,vi)=>{const items=all.filter(q=>q.volume===v);const chapters=chaptersFor(v);return `<details class="tree-folder" ${vi===0?'open':''}><summary><span>${esc(v)}</span><span class="pill">${items.length} 题 · ${chapters.length} 章</span></summary><div class="tree-inner"><div class="tree-line"><strong>全部章节</strong><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="all" data-type="all">抽题 →</button></div>
- ${chapters.map(ch=>{const types=TYPES.filter(t=>totalChapter(v,ch.name,t));return `<details class="chapter-folder"><summary><span>${esc(ch.name)}</span><span class="pill">${ch.count} 题</span></summary><div class="chapter-inner"><div class="tree-line"><b>本章节全部题型</b><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="all">抽题 →</button></div>${types.map(t=>`<div class="tree-line"><span>${esc(TYPE_NAMES[t])} <span class="mini muted">${totalChapter(v,ch.name,t)} 题</span></span><button class="btn small" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="${esc(t)}">练习 →</button></div>`).join('')}</div></details>`;}).join('')}</div></details>`;}).join('');
- return `<div class="content-stack">${titleHTML('传染病学题库目录','按疾病类别 → 章节 → 题型逐级展开；手机上也可折叠和搜索')}
+function renderLibrary(){
+ const groups=VOLUMES.map((v,vi)=>{
+  const items=all.filter(q=>q.volume===v),chapters=chaptersFor(v);
+  return `<details class="tree-folder" ${vi===0?'open':''}>
+   <summary><span>${esc(v)}</span><span class="pill">${items.length} 题 · ${chapters.length} 章</span></summary>
+   <div class="tree-inner">
+    <div class="tree-line"><strong>本类全部章节</strong><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="all" data-type="all">抽题 →</button></div>
+    ${chapters.map(ch=>{
+      const secs=mixSections.filter(s=>s.volume===v&&s.chapter===ch.name);
+      const stats=mixChapterTypes(v,ch.name);
+      return `<details class="chapter-folder">
+       <summary><span class="library-chapter-name"><strong>${esc(ch.name)}</strong><span class="mix-type-preview">${stats.map(({type,count})=>`<span class="mix-preview-tag">${esc(type)} ${count}</span>`).join('')}</span></span><span class="pill">${ch.count} 题 · ${secs.length} 小节</span></summary>
+       <div class="chapter-inner">
+        <div class="tree-line"><b>整章全部题型</b><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="all">抽题 →</button></div>
+        ${stats.map(({type,count})=>`<div class="tree-line"><span>整章 ${esc(TYPE_NAMES[type]||type)} <span class="mini muted">${count} 题</span></span><button class="btn small" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="${esc(type)}">练习 →</button></div>`).join('')}
+        <div class="mix-layer-header" style="margin-top:12px"><strong>分小节练习</strong><small>展开小节可直接选择其中的题型</small></div>
+        ${secs.map((s,si)=>`<details class="library-section-folder" ${si===0?'open':''}>
+         <summary><span>${esc(s.name)}</span><span class="pill">${s.count} 题</span></summary>
+         <div class="library-section-body">
+           ${mixSectionTypes(s).map(t=>`<div class="tree-line">
+            <span>${esc(TYPE_NAMES[t]||t)} <span class="mini muted">${mixLeafMap.get(mixKey(v,ch.name,s.id,t)).length} 题</span></span>
+            <button class="btn small" data-action="start-mix-section" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-section="${esc(s.id)}" data-type="${esc(t)}">练习 →</button>
+           </div>`).join('')}
+         </div></details>`).join('')}
+       </div></details>`;
+    }).join('')}
+   </div></details>`;
+ }).join('');
+ return `<div class="content-stack">${titleHTML('传染病学题库目录','按疾病类别 → 章节 → 练习小节 → 题型逐级展开')}
  <section class="card panel"><div class="form-field"><label for="search-library">题干关键词搜索</label><input id="search-library" placeholder="搜索病名、症状、诊断、题干…" value="${esc(textFilter)}"></div><div id="search-results" class="question-list" style="margin-top:14px">${renderSearchMatches()}</div></section>
- <section class="card panel"><div class="between"><h2 style="margin:0">按类别与章节选择</h2><span class="mini muted">${VOLUMES.length} 类 · ${bank.chapters.length} 章</span></div>${groups}</section></div>`;
+ <section class="card panel"><div class="between"><h2 style="margin:0">按类别、章节、小节和题型选择</h2><span class="mini muted">${VOLUMES.length} 类 · ${bank.chapters.length} 章 · ${mixSections.length} 个练习小节</span></div>${groups}</section></div>`;
 }
 function renderSearchMatches(){if(!textFilter.trim())return '<p class="small muted" style="margin:0">输入关键词，可直接定位相应题目。</p>';const key=textFilter.trim().toLowerCase();const found=all.filter(q=>(q.stem+' '+(q.caseStem||'')+' '+q.options.join(' ')).toLowerCase().includes(key)).slice(0,50);return `<div class="small muted">匹配题目：${found.length} 道（最多展示 50 道）</div>${found.map(q=>`<div class="card question-list-item"><div class="mini muted">${esc(q.volume)} / ${esc(q.chapter)} · ${esc(q.type)} · 原第 ${q.num} 题 · 错 ${wrongCount(q.id)} 次</div><h4>${esc(q.stem)}</h4><div><button class="btn small" data-action="practice-one" data-id="${q.id}">练习此题 →</button></div></div>`).join('')}`;}
 function renderList(kind){let ids=kind==='wrong'?wrongIds():kind==='favorites'?Object.keys(state.favorites).filter(id=>byId.has(id)):reviewIds();
@@ -426,6 +489,12 @@ if(name==='toggle-menu')return toggleMenu();if(name==='close-menu')return closeM
 if(name==='show-report'){const s=session();if(s&&s.submitted){s.reviewing=false;persist();setView('quiz');}return;}if(name==='review-paper'){const s=session();if(s&&s.submitted){s.reviewing=true;persist();render();}return;}if(name==='retake-wrong')return retakeFromSession(false);if(name==='retake-all')return retakeFromSession(true);
 if(name==='choice')return chooseAnswer(btn.dataset.original);if(name==='prev')return move(-1);if(name==='next')return move(1);if(name==='jump')return jumpTo(Number(btn.dataset.index));if(name==='reset-one')return resetOne();if(name==='favorite')return toggleFavorite();if(name==='reveal')return revealAnswer();if(name==='submit-multi')return submitMulti();if(name==='self-mark-good')return markSubject(true);if(name==='self-mark-bad')return markSubject(false);if(name==='finish-exam')return submitExam();
 if(name==='start-scope'){const v=btn.dataset.volume,t=btn.dataset.type,ch=btn.dataset.chapter||'all';return startFromIds(all.filter(q=>(v==='all'||q.volume===v)&&(ch==='all'||q.chapter===ch)&&(t==='all'||q.type===t)).map(q=>q.id),{volume:v,chapter:ch,type:t,mode:'rapid',shuffle:state.shuffle,autoNext:state.autoNext,count:30,order:'random'});}
+if(name==='start-mix-section'){
+ const {volume,chapter,section,type}=btn.dataset;
+ const ids=mixLeafMap.get(mixKey(volume,chapter,section,type))||[];
+ return startFromIds(ids,{count:30,mode:'rapid',order:'sequence',volume,chapter,type,
+  shuffle:state.shuffle,autoNext:state.autoNext,title:`${chapter} · 练习小节 ${section.slice(1)} · ${type}`});
+}
 if(name==='practice-one')return startFromIds([btn.dataset.id],{count:1,order:'sequence',mode:'practice',shuffle:state.shuffle,title:'单题练习'});
 if(name==='start-id-list'){let ids=btn.dataset.kind==='wrong'?wrongIds():btn.dataset.kind==='favorites'?Object.keys(state.favorites):reviewIds();return startFromIds(ids.filter(id=>byId.has(id)),{count:30,mode:'rapid',shuffle:state.shuffle,autoNext:state.autoNext,title:btn.dataset.kind==='wrong'?'错题专项':'专项复习'});}
 if(name==='mix-all'){mixBulk(true);return;}if(name==='mix-none'){mixBulk(false);return;}

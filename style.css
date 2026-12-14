@@ -48,7 +48,9 @@ html[data-theme=midnight] .btn.primary,html[data-theme=midnight] .option.selecte
 .mix-head strong{font-size:1.02rem}.mix-head .mix-actions{display:flex;gap:7px;flex-wrap:wrap}
 .mix-tip{font-size:.82rem;line-height:1.75;color:var(--muted);border-left:3px solid var(--accent);padding:7px 11px;background:var(--surface);border-radius:5px 9px 9px 5px}
 #mix-search{width:100%;border-radius:11px;background:var(--surface)}
-.mix-scroll{max-height:570px;overflow:auto;border-radius:12px;display:grid;gap:8px;overscroll-behavior:contain;padding:1px}
+/* Expand chapters at natural height; independently scroll the whole chapter list. */
+.mix-scroll{max-height:min(570px,65dvh);overflow-x:hidden;overflow-y:auto;border-radius:12px;display:block;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:1px 4px 1px 1px;scrollbar-gutter:stable}
+.mix-scroll>.mix-volume+.mix-volume{margin-top:8px}
 .mix-volume{border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden}
 .mix-volume>summary,.mix-chapter>summary{list-style:none;display:flex;align-items:center;gap:9px;justify-content:space-between;cursor:pointer;padding:11px 13px;font-weight:720;line-height:1.45}
 .mix-volume>summary::-webkit-details-marker,.mix-chapter>summary::-webkit-details-marker{display:none}
@@ -70,7 +72,7 @@ html[data-theme=midnight] .btn.primary,html[data-theme=midnight] .option.selecte
 .mix-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .mix-foot strong{font-size:1.06rem;color:var(--accent)}
 .mix-chapter[hidden],.mix-volume[hidden]{display:none!important}
-@media(max-width:760px){.mix-picker{padding:10px}.mix-scroll{max-height:64vh}.mix-volume>summary,.mix-chapter>summary{align-items:flex-start}.mix-type-chip{min-height:39px}.mix-head .mix-actions{width:100%}.mix-head .mix-actions button{flex:1}}
+@media(max-width:760px){.mix-picker{padding:10px}.mix-scroll{max-height:min(64dvh,570px);scrollbar-gutter:auto}.mix-volume>summary,.mix-chapter>summary{align-items:flex-start}.mix-type-chip{min-height:39px}.mix-head .mix-actions{width:100%}.mix-head .mix-actions button{flex:1}}
 
 
 /* Ambient Prism Aurora: layered atmospheric ribbons, not a moving flat gradient. */
@@ -101,3 +103,42 @@ html[data-theme=midnight] .ambient-backdrop .aurora-grain{opacity:.06}
 @media(max-width:760px){.ambient-backdrop .aurora-ribbon{filter:blur(20px);opacity:.48}.ambient-backdrop .aurora-streak{opacity:.3}.aurora-ribbon.ribbon-one{min-width:530px}.aurora-ribbon.ribbon-two{min-width:490px}.aurora-ribbon.ribbon-three{min-width:460px}}
 @media(prefers-reduced-motion:reduce){html[data-flowing=on] .ambient-backdrop *, .aurora-demo:before,.aurora-demo:after{animation:none!important;transition:none!important;will-change:auto!important}html[data-flowing=on] body{animation:none!important}}
 
+
+
+/* Subsections and chapter-level type selection */
+.mix-chapter-title{min-width:0;flex:1;display:grid;gap:6px;overflow-wrap:anywhere}
+.mix-chapter-title strong{font-weight:750}
+.mix-type-preview{display:flex;flex-wrap:wrap;gap:4px 5px;font-weight:500}
+.mix-preview-tag{display:inline-flex;gap:4px;align-items:center;font-size:.71rem;line-height:1.45;
+ border:1px solid var(--line);padding:2px 6px;border-radius:6px;color:var(--muted);background:var(--surface)}
+.mix-preview-tag b{font-weight:700;color:var(--accent)}
+.mix-chapter>summary>.pill{flex:0 0 auto;align-self:center;font-size:.75rem}
+.mix-layer-header{display:flex;gap:5px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.mix-layer-header strong{font-size:.87rem;font-weight:780;color:var(--ink)}
+.mix-layer-header small{color:var(--muted);font-size:.75rem;line-height:1.5}
+.mix-chapter-type-panel{border:1px solid var(--line);background:var(--surface2);
+ border-radius:10px;padding:11px;display:grid;gap:10px}
+.mix-chapter-type-chips{gap:7px}
+.mix-chapter-type-chip{background:var(--surface);border-color:color-mix(in srgb,var(--accent),var(--line) 76%)}
+.mix-section .mix-type-chip{min-height:35px}
+.library-chapter-name{display:grid;min-width:0;gap:6px;flex:1;overflow-wrap:anywhere}
+.chapter-folder>.chapter-inner .mix-layer-header{padding:6px 3px 8px}
+.library-section-folder{margin:7px 1px;border:1px solid var(--line);border-radius:9px;background:var(--surface);overflow:hidden}
+.chapter-folder .library-section-folder>summary{display:flex;justify-content:space-between;align-items:center;gap:9px;
+ padding:10px 12px;list-style:none;cursor:pointer;background:var(--surface2);font-size:.85rem}
+.chapter-folder .library-section-folder>summary:before{content:'▸';color:var(--accent);flex:0 0 auto}
+.chapter-folder .library-section-folder[open]>summary:before{content:'▾'}
+.chapter-folder .library-section-folder>summary::-webkit-details-marker{display:none}
+.library-section-body{padding:3px 10px 8px}
+.library-section-body .tree-line{font-size:.81rem;min-width:0}
+.library-section-body .tree-line>span{overflow-wrap:anywhere;min-width:0}
+@media(max-width:760px){
+ .mix-chapter>summary{flex-wrap:wrap}
+ .mix-chapter>summary>.pill{margin-left:24px}
+ .mix-type-preview{gap:4px}
+ .mix-preview-tag{font-size:.69rem}
+ .mix-chapter-type-chip{min-height:40px}
+ .chapter-folder>summary{flex-wrap:wrap}
+ .chapter-folder>summary>.pill{margin-left:20px}
+ .library-section-body .btn{min-width:68px}
+}
